@@ -94,7 +94,47 @@ ScholarPath AI addresses all four gaps simultaneously.
 | Platform | Web Application |
 | Design tool | Figma |
 | Prototype | Figma Interactive |
-
 ---
 
-*Next: [Problem Statement →](./02-problem-statement.md)*
+## Business Model
+
+ScholarPath AI uses a three-tier freemium model designed for the Nigerian and African market.
+
+### Three Tiers
+
+| Tier | Price | Target | Key Value |
+|------|-------|--------|-----------|
+| **Free** | ₦0/month | All students | Find and verify scholarships |
+| **Scholar Pro** | ₦2,500/month (~$3 USD) | Serious applicants | Win scholarships |
+| **Institution** | ₦50,000/month (~$60 USD) | Universities, NGOs, corporates | Manage student cohorts |
+
+### Free Forever
+- Scholarship matching and eligibility fit score
+- Legitimacy verification on all scholarships
+- Save up to 3 scholarships
+- Basic deadline countdown
+- Reality check label (Strong Fit / Moderate / Reach)
+
+### Scholar Pro (₦2,500/month)
+- Unlimited scholarship saves
+- AI SOP Coach — scholarship-specific essay feedback
+- Full reality check data (GPA comparison, acceptance rate, winner breakdown)
+- Backwards action plan from deadline date
+- Interactive document checklist with file uploads
+- Reminders at 30, 14, 7, and 2 days before deadline
+- Scholarship comparison tool (side by side)
+
+### Institution (₦50,000/month)
+- Bulk student Pro accounts
+- Admin dashboard with cohort analytics
+- Custom scholarship feed
+- API access for portal embedding
+- Branded experience
+
+### Payment
+Nigerian market: **Paystack** — accepts cards, bank transfer, and USSD in Nigerian Naira.
+
+### Revenue Projection
+- Month 6 (8,000 users, 5% conversion): ₦1,000,000 MRR (~$1,200 USD)
+- Month 12 (25,000 users, 5% conversion): ₦3,125,000 MRR (~$3,750 USD)
+

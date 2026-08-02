@@ -156,7 +156,6 @@ The core problem is not that scholarships do not exist — it is that:
 
 ScholarPath AI addresses all five root causes in a single product.
 
----
 
 ## Problem Statement (Final)
 

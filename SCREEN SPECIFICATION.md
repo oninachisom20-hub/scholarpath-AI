@@ -615,4 +615,3 @@ Each screen spec follows this structure:
 - No path forward
 
 **Success condition:** User adjusts their profile or explores broader results rather than abandoning.
-

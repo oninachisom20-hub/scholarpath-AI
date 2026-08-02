@@ -474,4 +474,232 @@ Database changes follow this process:
 5. Deploy to production via `supabase db push`
 
 Never modify the database directly in production — all changes must go through migrations.
+---
 
+## Premium / Monetization Tables
+
+---
+
+### `subscriptions`
+
+Tracks all user subscription plans and payment status.
+
+```sql
+CREATE TABLE subscriptions (
+  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id               UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  plan                  TEXT NOT NULL DEFAULT 'free'
+                        CHECK (plan IN ('free', 'pro', 'institution')),
+  status                TEXT NOT NULL DEFAULT 'active'
+                        CHECK (status IN ('active', 'expired', 'cancelled', 'past_due')),
+  paystack_reference    TEXT,
+  paystack_customer_id  TEXT,
+  paystack_plan_code    TEXT,
+  amount_paid           INTEGER,              -- in kobo (₦2,500 = 250000 kobo)
+  started_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at            TIMESTAMPTZ,
+  cancelled_at          TIMESTAMPTZ,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Index for quick plan lookup
+CREATE INDEX idx_subscriptions_user ON subscriptions(user_id);
+CREATE INDEX idx_subscriptions_status ON subscriptions(status) WHERE status = 'active';
+
+-- Row Level Security
+ALTER TABLE subscriptions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can read own subscription"
+  ON subscriptions FOR SELECT USING (auth.uid() = user_id);
+```
+
+---
+
+### `payment_history`
+
+Complete record of all payment transactions.
+
+```sql
+CREATE TABLE payment_history (
+  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id               UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  amount                INTEGER NOT NULL,      -- in kobo
+  currency              TEXT NOT NULL DEFAULT 'NGN',
+  status                TEXT NOT NULL          -- 'success' | 'failed' | 'pending'
+                        CHECK (status IN ('success', 'failed', 'pending')),
+  paystack_reference    TEXT UNIQUE NOT NULL,
+  plan                  TEXT NOT NULL,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Row Level Security
+ALTER TABLE payment_history ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can read own payment history"
+  ON payment_history FOR SELECT USING (auth.uid() = user_id);
+```
+
+---
+
+### `sop_drafts`
+
+Stores SOP drafts and AI feedback for Pro users.
+
+```sql
+CREATE TABLE sop_drafts (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  scholarship_id    UUID NOT NULL REFERENCES scholarships(id),
+  draft_text        TEXT NOT NULL,
+  feedback          JSONB,                    -- AI feedback as structured JSON
+  overall_score     INTEGER CHECK (overall_score BETWEEN 0 AND 100),
+  version           INTEGER NOT NULL DEFAULT 1,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Index for quick retrieval
+CREATE INDEX idx_sop_drafts_user_scholarship ON sop_drafts(user_id, scholarship_id);
+
+-- Row Level Security
+ALTER TABLE sop_drafts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own SOP drafts"
+  ON sop_drafts FOR ALL USING (auth.uid() = user_id);
+```
+
+---
+
+### `application_documents`
+
+Tracks document readiness per scholarship for Pro users.
+
+```sql
+CREATE TABLE application_documents (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  scholarship_id    UUID NOT NULL REFERENCES scholarships(id),
+  document_type     TEXT NOT NULL
+                    CHECK (document_type IN (
+                      'transcript', 'cv', 'sop',
+                      'recommendation_letter_1', 'recommendation_letter_2',
+                      'language_score', 'passport', 'other'
+                    )),
+  status            TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'in_progress', 'complete')),
+  file_url          TEXT,                     -- Supabase Storage URL
+  notes             TEXT,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, scholarship_id, document_type)
+);
+
+-- Row Level Security
+ALTER TABLE application_documents ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own documents"
+  ON application_documents FOR ALL USING (auth.uid() = user_id);
+```
+
+---
+
+### `institution_accounts`
+
+Institution-tier B2B accounts.
+
+```sql
+CREATE TABLE institution_accounts (
+  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name                  TEXT NOT NULL,
+  type                  TEXT NOT NULL
+                        CHECK (type IN ('university', 'ngo', 'corporate', 'school', 'consultancy')),
+  admin_user_id         UUID NOT NULL REFERENCES auth.users(id),
+  seat_limit            INTEGER NOT NULL DEFAULT 100,
+  seats_used            INTEGER NOT NULL DEFAULT 0,
+  plan_status           TEXT NOT NULL DEFAULT 'active',
+  branding_logo_url     TEXT,
+  custom_scholarships   BOOLEAN NOT NULL DEFAULT FALSE,
+  api_access            BOOLEAN NOT NULL DEFAULT FALSE,
+  subscription_id       UUID REFERENCES subscriptions(id),
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
+---
+
+### `institution_members`
+
+Maps students to institution accounts.
+
+```sql
+CREATE TABLE institution_members (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  institution_id    UUID NOT NULL REFERENCES institution_accounts(id) ON DELETE CASCADE,
+  user_id           UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  added_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (institution_id, user_id)
+);
+```
+
+---
+
+### Profile Plan Column Update
+
+```sql
+-- Add plan column to existing profiles table
+ALTER TABLE profiles
+ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'
+CHECK (plan IN ('free', 'pro', 'institution'));
+
+-- Index for quick plan checks
+CREATE INDEX idx_profiles_plan ON profiles(plan);
+
+-- Function to check if user is Pro (used in RLS and API routes)
+CREATE OR REPLACE FUNCTION is_pro_user(user_uuid UUID)
+RETURNS BOOLEAN AS $$
+  SELECT plan IN ('pro', 'institution')
+  FROM profiles
+  WHERE id = user_uuid;
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+```
+
+---
+
+### Key Premium Queries
+
+```sql
+-- Check if user is Pro before allowing Pro features
+SELECT is_pro_user(auth.uid());
+
+-- Get user's full subscription status
+SELECT
+  p.plan,
+  s.status,
+  s.expires_at,
+  (s.expires_at::date - CURRENT_DATE) as days_remaining
+FROM profiles p
+LEFT JOIN subscriptions s ON p.id = s.user_id AND s.status = 'active'
+WHERE p.id = auth.uid();
+
+-- Check bookmark limit for free users
+SELECT
+  COUNT(*) as bookmark_count,
+  CASE WHEN p.plan = 'free' THEN 3 ELSE NULL END as bookmark_limit
+FROM bookmarks b
+JOIN profiles p ON b.user_id = p.id
+WHERE b.user_id = auth.uid()
+GROUP BY p.plan;
+
+-- Get document readiness for a scholarship (Pro feature)
+SELECT
+  scholarship_id,
+  COUNT(*) FILTER (WHERE status = 'complete') as completed_docs,
+  COUNT(*) as total_docs,
+  ROUND(
+    COUNT(*) FILTER (WHERE status = 'complete')::numeric /
+    COUNT(*)::numeric * 100
+  ) as readiness_percentage
+FROM application_documents
+WHERE user_id = auth.uid()
+GROUP BY scholarship_id;

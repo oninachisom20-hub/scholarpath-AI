@@ -137,3 +137,45 @@ The MVP is complete when:
 | Users who understand the legitimacy score without explanation | 80%+ |
 | Users who bookmark at least one scholarship | 60%+ |
 | Users who successfully navigate to deadline tracker | 70%+ |
+---
+
+## Free vs. Pro — MVP Scope Clarification
+
+The MVP ships with the free tier fully working and the Pro tier partially implemented. Here is exactly what is in scope for each.
+
+### MVP Free Tier — Fully Built
+
+| Feature | Status |
+|---------|--------|
+| Profile setup (3 steps) | ✓ Full |
+| Scholarship matching feed | ✓ Full |
+| Legitimacy score | ✓ Full |
+| Save up to 3 scholarships | ✓ Full (with upgrade prompt at limit) |
+| Basic deadline tracker (countdown) | ✓ Full |
+| Reality check label | ✓ Full |
+| Sign up / Log in | ✓ Full |
+| Email reminders (14d + 2d) | ✓ Full |
+
+### MVP Pro Tier — Build in Phase 1 Post-Launch
+
+| Feature | MVP Status | Phase |
+|---------|-----------|-------|
+| Unlimited saves | ✓ Gate only (paywall at limit 3) | MVP |
+| Paystack payment integration | ✓ Full | MVP |
+| AI SOP Coach | Phase 2 | Post-launch |
+| Full reality check data | Phase 2 | Post-launch |
+| Backwards action plan | Phase 2 | Post-launch |
+| Document checklist | Phase 2 | Post-launch |
+| Priority reminders (30/14/7/2d) | Phase 2 | Post-launch |
+| Comparison tool | Phase 3 | Post-launch |
+
+### Minimum Premium For MVP Launch
+
+The MVP must ship with at least:
+1. **The 3-save limit** — the primary conversion trigger
+2. **Paystack payment** — so users can actually upgrade
+3. **Upgrade prompt UI** — the bottom sheet that converts free to paid
+4. **Plan activation** — Pro users get unlimited saves immediately after payment
+
+Everything else (SOP Coach, action plan, document checklist) ships in Phase 2 after validating that users will pay.
+
